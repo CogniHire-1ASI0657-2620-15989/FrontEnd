@@ -18,6 +18,7 @@ const vista = ref('datos')
 const guardando = ref(false)
 const uploading = ref(false)
 const savingCertificate = ref(false)
+const eliminandoCertificadoId = ref(null)
 const aviso = ref('')
 const error = ref('')
 const errores = reactive({})
@@ -134,6 +135,25 @@ async function guardarCertificado(certificate) {
   }
 }
 
+async function eliminarCertificado(certificate) {
+  if (!window.confirm(`¿Eliminar el certificado “${certificate.nombre}”? Esta acción no elimina la habilidad de tu perfil.`)) return
+
+  eliminandoCertificadoId.value = certificate.id
+  error.value = ''
+  aviso.value = ''
+  try {
+    await certificateService.eliminar(certificate.id)
+    certificadosApi.value = certificadosApi.value.filter(item => item.id !== certificate.id)
+    aviso.value = 'Certificado eliminado'
+  } catch (e) {
+    error.value = e.status === 404
+      ? 'El certificado ya no existe o no pertenece a tu cuenta.'
+      : e.message
+  } finally {
+    eliminandoCertificadoId.value = null
+  }
+}
+
 const imprimir = () => window.print()
 </script>
 
@@ -242,8 +262,19 @@ const imprimir = () => window.print()
           </span>
           <span v-else-if="certificate.validacion?.tipo === 'servidor'" class="small muted">Estado: {{ certificate.validacion.estado }}<template v-if="certificate.validacion.detalle"> · {{ certificate.validacion.detalle }}</template></span>
           <span v-else class="small muted">Sin evidencia PDF validada</span>
-          <CertificateDownload v-if="certificate.archivo" :certificate="certificate" />
-          <RouterLink v-else-if="certificate.id" :to="'/certificados/' + encodeURIComponent(certificate.id)">{{ USA_MOCK ? 'Ver constancia anterior →' : 'Ver detalle →' }}</RouterLink>
+          <div class="row">
+            <CertificateDownload v-if="certificate.archivo" :certificate="certificate" />
+            <RouterLink v-else-if="certificate.id" :to="'/certificados/' + encodeURIComponent(certificate.id)">{{ USA_MOCK ? 'Ver constancia anterior →' : 'Ver detalle →' }}</RouterLink>
+            <BaseButton
+              v-if="!USA_MOCK && certificate.id"
+              variante="peligro"
+              :cargando="eliminandoCertificadoId === certificate.id"
+              :disabled="Boolean(eliminandoCertificadoId)"
+              @click="eliminarCertificado(certificate)"
+            >
+              Eliminar
+            </BaseButton>
+          </div>
         </article>
       </section>
 
@@ -266,4 +297,3 @@ const imprimir = () => window.print()
     </div>
   </div>
 </template>
-
