@@ -63,8 +63,8 @@ export function validarArchivoCertificado(file) {
 
 export const certificateService = {
   /**
-   * Con el Gateway se sube a POST /certificates (multipart) y el servicio decide si lo aprueba.
-   * `rutaId` y `skill` son obligatorios en ese modo: el certificado pertenece a una habilidad de la ruta.
+- Con el Gateway se sube a POST /certificates (multipart) y el servicio decide si lo aprueba.
+- `rutaId` y `skill` son obligatorios en ese modo: el certificado pertenece a una habilidad de la ruta.
    */
   async validar(userId, file, { nombre, emisor = '', courseId = '', rutaId, skill } = {}, onStage = () => {}) {
     if (!USA_MOCK) {
@@ -128,6 +128,10 @@ export const certificateService = {
   /** Reintenta pasar la habilidad al perfil y recalcular el reporte de brechas. */
   async sincronizar(id) {
     return normalizarCertificado(await http.post(gatewayRoutes.certificateSync(id)))
+  },
+
+  async eliminar(id) {
+    await http.del(gatewayRoutes.certificate(id))
   },
 
   async documento(userId, id) {

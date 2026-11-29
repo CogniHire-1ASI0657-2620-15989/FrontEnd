@@ -17,6 +17,14 @@ const log = ref(null)
 
 const etiquetaModo = valor => modosEntrevista.find(m => m.valor === valor)?.texto.split(' (')[0] ?? valor
 const esActiva = computed(() => activa.value?.status === 'active')
+const estaListaParaFinalizar = computed(() =>
+  activa.value?.is_ready_to_complete === true ||
+  activa.value?.status === 'ready_to_complete'
+)
+const puedeFinalizar = computed(() =>
+  esActiva.value || estaListaParaFinalizar.value
+)
+
 const lista = valor => (Array.isArray(valor) ? valor : valor ? [valor] : [])
 const puntajes = [
   ['technical_score', 'Técnico'],
@@ -85,7 +93,7 @@ async function iniciar() {
 }
 
 async function enviar() {
-  if (!texto.value.trim() || busy.value || !esActiva.value) return
+  if (!texto.value.trim() || busy.value || !esActiva.value || estaListaParaFinalizar.value) return
   const respuesta = texto.value
   busy.value = 'answer'
   error.value = ''
@@ -103,7 +111,7 @@ async function enviar() {
 }
 
 async function finalizar() {
-  if (busy.value || !esActiva.value) return
+  if (busy.value || !puedeFinalizar.value) return
   busy.value = 'complete'
   error.value = ''
   try {
@@ -177,11 +185,23 @@ async function finalizar() {
             <h2>{{ activa.job_title }}</h2>
             <span class="small muted">
               {{ etiquetaModo(activa.mode) }} · Pregunta {{ activa.question_count }} de {{ activa.max_questions }}
-              · {{ esActiva ? 'En curso' : 'Finalizada' }}
+              · {{
+                estaListaParaFinalizar
+                  ? 'Lista para evaluación'
+                  : esActiva
+                    ? 'En curso'
+                    : 'Finalizada'
+              }}
             </span>
           </div>
-          <button v-if="esActiva" class="action-link" :disabled="!!busy" @click="finalizar">
-            {{ busy === 'complete' ? 'Evaluando…' : 'Finalizar y evaluar' }}
+          <button v-if="puedeFinalizar" class="action-link" :disabled="!!busy" @click="finalizar">
+            {{
+              busy === 'complete'
+                ? 'Evaluando…'
+                : estaListaParaFinalizar
+                  ? 'Ver evaluación'
+                  : 'Finalizar y evaluar'
+            }}
           </button>
         </header>
 
@@ -209,7 +229,11 @@ async function finalizar() {
           </section>
         </div>
 
-        <form v-if="esActiva" class="chat-composer" @submit.prevent="enviar">
+        <p v-if="estaListaParaFinalizar" class="notice" role="status">
+          Has respondido las 6 preguntas. Puedes finalizar para ver tu evaluación.
+        </p>
+
+        <form v-if="esActiva && !estaListaParaFinalizar" class="chat-composer" @submit.prevent="enviar">
           <textarea
             v-model="texto"
             aria-label="Tu respuesta"
