@@ -25,6 +25,7 @@ try {
   const { normalizarHabilidades } = await server.ssrLoadModule('/src/utils/skills.js')
   const { vacantes } = await server.ssrLoadModule('/src/data/jobs.js')
   const { request } = await server.ssrLoadModule('/src/services/http.js')
+  const { iniciales, nombreCompleto, fechaCorta, hace, sueldo } = await server.ssrLoadModule('/src/utils/format.js')
 
   const account = {
     documento: '12345678',
@@ -159,6 +160,20 @@ try {
   assert.equal(jobs.resultados.length, 0)
   assert.equal(jobs.guardadas.length, 0)
   assert.equal(learning.rutas.length, 0)
+
+  assert.equal(iniciales('Ana', 'P?rez'), 'AP')
+  assert.equal(iniciales(), 'PB')
+  assert.equal(nombreCompleto({ nombre: 'Ana', apellido: 'P?rez' }), 'Ana P?rez')
+  assert.equal(nombreCompleto(null), '')
+  assert.equal(fechaCorta(''), '')
+  assert.match(fechaCorta('2026-09-17'), /2026/)
+  assert.equal(hace(''), 'Fecha no informada')
+  assert.equal(hace('not-a-date'), 'Fecha no informada')
+  assert.equal(hace(new Date(Date.now() + 60_000).toISOString()), 'Publicado hoy')
+  assert.equal(hace(new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString()), 'Publicado ayer')
+  assert.equal(hace(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()), 'Publicado hace 3 dias')
+  assert.equal(sueldo(0, 0), 'Sueldo no publicado')
+  assert.match(sueldo(1200, 1500), /^S\/ [\d.,]+ - [\d.,]+$/)
 
   console.log('PASS: explicit search, multiple saved jobs, independent gap analysis and applications, skill migration, PDF rejection and approval, evidence persistence, completion retries, multipart transport and session isolation.')
 } finally {
