@@ -61,7 +61,8 @@ const report = {
 try {
   const { jobsService, parametrosBusqueda } = await server.ssrLoadModule('/src/services/jobsService.js')
   const { gapService } = await server.ssrLoadModule('/src/services/gapService.js')
-  const { normalizarReporte } = await server.ssrLoadModule('/src/services/gatewayAdapters.js')
+  const { normalizarReporte, jobId, normalizarPagina, normalizarVacante } = await server.ssrLoadModule('/src/services/gatewayAdapters.js')
+  const { gatewayRoutes } = await server.ssrLoadModule('/src/services/gatewayRoutes.js')
   const { useAuthStore } = await server.ssrLoadModule('/src/stores/auth.js')
   const { useJobsStore } = await server.ssrLoadModule('/src/stores/jobs.js')
   const { createPinia, setActivePinia } = await import('pinia')
@@ -162,6 +163,26 @@ try {
   await assert.rejects(jobsService.detalle('42'), error => error.status === 422 && /keywords/.test(error.message))
   respond = () => json({ detail: 'Token de autenticación inválido.' }, 401)
   await assert.rejects(gapService.consultar('42'), error => error.status === 401)
+
+  assert.equal(jobId('42'), 42)
+  for (const value of ['0', '-1', '1.5', 'jd-001', '', '9007199254740992']) {
+    assert.throws(() => jobId(value), /ID num/
+  }
+  assert.throws(() => normalizarPagina(null), /respuesta inesperada/)
+  assert.throws(() => normalizarPagina({}), /respuesta inesperada/)
+  assert.deepEqual(normalizarPagina({ items: [] }).items, [])
+  const unsafe = normalizarVacante({ id: 1, title: 'X', external_url: 'javascript:alert(1)' })
+  assert.equal(unsafe.urlExterna, '')
+  assert.equal(unsafe.empresa, 'Empresa no informada')
+  assert.equal(unsafe.ubicacion, 'Ubicaci?n no informada')
+  assert.equal(unsafe.salario, 'Sueldo no publicado')
+  assert.deepEqual(unsafe.hardSkills, [])
+  assert.equal(normalizarVacante({ id: 1, title: 'X', external_url: 'https://x.test/a' }).urlExterna, 'https://x.test/a')
+  assert.equal(gatewayRoutes.detail('a/b c'), '/jobs/a%2Fb%20c')
+  assert.equal(gatewayRoutes.favorite('a/b'), '/jobs/a%2Fb/favorite')
+  assert.equal(gatewayRoutes.learningItem('p/1', 'i 2'), '/learning-paths/p%2F1/items/i%202')
+  assert.equal(gatewayRoutes.gapReport('a/b'), '/gap-reports/a%2Fb')
+  assert.equal(gatewayRoutes.certificateSync('1/2'), '/certificates/1%2F2/synchronization')
 
   console.log('PASS Gateway contract: GET search query/pagination, DTO adapters, paginated remote favorites, bodyless saves, 204 deletes, job_id-only gap reports, analysis status, bearer identity and 401/422 errors.')
 } finally {
