@@ -26,6 +26,7 @@ try {
   const { vacantes } = await server.ssrLoadModule('/src/data/jobs.js')
   const { request } = await server.ssrLoadModule('/src/services/http.js')
   const { iniciales, nombreCompleto, fechaCorta, hace, sueldo } = await server.ssrLoadModule('/src/utils/format.js')
+  const { required, email, password, documento, telefono, validar, sinErrores } = await server.ssrLoadModule('/src/utils/validators.js')
 
   const account = {
     documento: '12345678',
@@ -174,6 +175,26 @@ try {
   assert.equal(hace(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()), 'Publicado hace 3 dias')
   assert.equal(sueldo(0, 0), 'Sueldo no publicado')
   assert.match(sueldo(1200, 1500), /^S\/ [\d.,]+ - [\d.,]+$/)
+
+  assert.equal(required(''), 'Este campo es obligatorio')
+  assert.equal(required('x'), null)
+  assert.equal(email('a@b.co'), null)
+  assert.equal(email('a@b'), 'Escribe un correo valido')
+  assert.equal(password('Abcdef12'), null)
+  assert.equal(password('Abcdef1'), 'La contrasena necesita al menos 8 caracteres')
+  assert.equal(password('abcdefgh'), 'Combina letras y numeros')
+  assert.equal(documento('12345678', 'DNI'), null)
+  assert.equal(documento('1234567', 'DNI'), 'El DNI debe tener 8 digitos')
+  assert.equal(documento('ABC123456', 'CE'), null)
+  assert.equal(documento('AB1', 'Pasaporte'), 'El pasaporte debe tener entre 6 y 12 caracteres alfanumericos')
+  assert.equal(telefono(''), null)
+  assert.equal(telefono('+51 999 888 777'), null)
+  assert.equal(telefono('abc'), 'Escribe un telefono valido')
+  const errors = validar({ email: 'a@b', password: 'short' }, { email: [required, email], password: [required, password] })
+  assert.equal(errors.email, 'Escribe un correo valido')
+  assert.equal(errors.password, 'La contrasena necesita al menos 8 caracteres')
+  assert.equal(sinErrores({}), true)
+  assert.equal(sinErrores(errors), false)
 
   console.log('PASS: explicit search, multiple saved jobs, independent gap analysis and applications, skill migration, PDF rejection and approval, evidence persistence, completion retries, multipart transport and session isolation.')
 } finally {
